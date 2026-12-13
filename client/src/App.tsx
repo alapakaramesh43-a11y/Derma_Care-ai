@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
-  CheckCircle2,
   ClipboardCheck,
   Loader2,
   RefreshCw,
@@ -19,7 +18,6 @@ import type {
   HealthResponse,
   ScreeningResult,
   SymptomInput,
-  TriageUrgency,
 } from '@shared/types';
 import {
   ApiClientError,
@@ -30,34 +28,19 @@ import {
   screenSkin,
   type ScreenSubmissionPayload,
 } from '@client/lib/api';
+import { AttentionHeatmapViewer } from '@client/components/AttentionHeatmapViewer';
+import { CareNutritionPanel } from '@client/components/CareNutritionPanel';
+import { ExplainabilityBreakdown } from '@client/components/ExplainabilityBreakdown';
+import { IeeeComparisonCatalog } from '@client/components/IeeeComparisonCatalog';
 import {
   ImageCapturePanel,
   type CapturedImageSelection,
 } from '@client/components/ImageCapturePanel';
 import { SymptomIntakeForm } from '@client/components/SymptomIntakeForm';
+import { TriageGuidanceCard } from '@client/components/TriageGuidanceCard';
+import { UncertaintyQualityBanner } from '@client/components/UncertaintyQualityBanner';
 
 type WorkspaceTab = 'screening' | 'catalog';
-
-const TRIAGE_BADGE_MAP: Record<
-  TriageUrgency,
-  { label: string; badgeClass: string; panelClass: string }
-> = {
-  routine: {
-    label: 'Routine Monitoring',
-    badgeClass: 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-300',
-    panelClass: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
-  },
-  recommended_visit: {
-    label: 'Recommended Dermatology Visit',
-    badgeClass: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300',
-    panelClass: 'border-amber-200 bg-amber-50/70 text-amber-950',
-  },
-  prompt_evaluation: {
-    label: 'Prompt Clinical Evaluation',
-    badgeClass: 'bg-rose-100 text-rose-900 ring-1 ring-rose-300',
-    panelClass: 'border-rose-200 bg-rose-50/70 text-rose-950',
-  },
-};
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiClientError) {
@@ -249,12 +232,6 @@ export default function App() {
     }
   }, [isSubmitting, selectedImage, symptoms]);
 
-  const topThreeProbabilities = screeningResult
-    ? [...screeningResult.probabilities]
-        .sort((a, b) => b.probability - a.probability)
-        .slice(0, 3)
-    : [];
-
   return (
     <div className="min-h-screen bg-clinical-50 text-slate-900">
       <header className="border-b border-clinical-600/20 bg-white">
@@ -376,8 +353,16 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {activeTab === 'screening' ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-5">
+          <div
+            className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${
+              screeningResult ? 'print:block' : ''
+            }`}
+          >
+            <div
+              className={`space-y-5 lg:col-span-5 ${
+                screeningResult ? 'print:hidden' : ''
+              }`}
+            >
               <ImageCapturePanel
                 selectedImage={selectedImage}
                 onSelectImage={handleSelectImage}
@@ -400,7 +385,11 @@ export default function App() {
               />
             </div>
 
-            <div className="space-y-5 lg:col-span-7">
+            <div
+              className={`space-y-5 lg:col-span-7 ${
+                screeningResult ? 'print:col-span-12' : ''
+              }`}
+            >
               {screenError && (
                 <div
                   role="alert"
@@ -445,123 +434,53 @@ export default function App() {
                   </p>
                 </section>
               ) : screeningResult ? (
-                <section
-                  aria-label="Preliminary Screening Summary"
-                  className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+                <div className="space-y-5">
+                  <UncertaintyQualityBanner
+                    quality={screeningResult.quality}
+                    uncertainty={screeningResult.uncertainty}
+                  />
+
+                  <TriageGuidanceCard result={screeningResult} />
+
+                  <div className="grid grid-cols-1 gap-5">
+                    <AttentionHeatmapViewer
+                      preprocessedPreviewBase64={screeningResult.preprocessedPreviewBase64}
+                      vitAttention={screeningResult.visualFeatures.vitAttention}
+                      conditionLabel={screeningResult.conditionLabel}
+                    />
+
+                    <ExplainabilityBreakdown
+                      result={screeningResult}
+                      conditionCatalog={conditionsData?.conditions}
+                    />
+                  </div>
+
+                  <CareNutritionPanel
+                    recommendations={screeningResult.recommendations}
+                    conditionLabel={screeningResult.conditionLabel}
+                  />
+
+                  <footer className="print-avoid-break flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm sm:flex-row sm:items-center">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-clinical-700">
-                        Preliminary Multimodal Screening Output
+                      <p className="font-semibold text-clinical-900">
+                        Academic Traceability &middot; {screeningResult.ieeeComparison.basePaperAuthors} (ICCMC 2026)
                       </p>
-                      <h2 className="mt-1 text-2xl font-bold text-clinical-900">
-                        {screeningResult.conditionLabel}
-                      </h2>
+                      <p className="mt-0.5">
+                        Extending{' '}
+                        <em>&ldquo;{screeningResult.ieeeComparison.basePaperTitle}&rdquo;</em> (DOI:{' '}
+                        <span className="font-mono">{screeningResult.ieeeComparison.doi}</span>)
+                      </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-clinical-50 px-3 py-1 text-xs font-semibold text-clinical-900 ring-1 ring-clinical-600/25">
-                        Calibrated Confidence:{' '}
-                        {Math.round(screeningResult.uncertainty.calibratedConfidence * 100)}%
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                          screeningResult.quality.passed
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : 'bg-amber-100 text-amber-950'
-                        }`}
-                      >
-                        {screeningResult.quality.passed ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {screeningResult.quality.passed ? 'Quality Passed' : 'Low Quality Input'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {screeningResult.uncertainty.isUncertain && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('catalog')}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-clinical-600/30 bg-clinical-50 px-3 py-1.5 text-xs font-semibold text-clinical-900 transition hover:bg-teal-100 print:hidden"
                     >
-                      <p className="flex items-center gap-1.5 font-semibold">
-                        <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
-                        Uncertain / Low-Confidence Screening Flagged
-                      </p>
-                      {screeningResult.uncertainty.reasons.length > 0 && (
-                        <ul className="mt-1.5 list-disc space-y-1 pl-5">
-                          {screeningResult.uncertainty.reasons.map((reason, idx) => (
-                            <li key={idx}>{reason}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-
-                  {screeningResult.quality.warnings.length > 0 && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-                      <p className="font-semibold text-slate-900">Image Quality Warnings</p>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                        {screeningResult.quality.warnings.map((warning, idx) => (
-                          <li key={idx}>{warning}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Top 3 Condition Probabilities
-                    </h3>
-                    <div className="mt-2.5 space-y-2.5">
-                      {topThreeProbabilities.map((item) => {
-                        const pct = Math.round(item.probability * 100);
-                        return (
-                          <div
-                            key={item.conditionId}
-                            className="rounded-xl border border-slate-100 bg-slate-50/70 p-3"
-                          >
-                            <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
-                              <span>{item.label}</span>
-                              <span className="font-mono text-clinical-900">{pct}%</span>
-                            </div>
-                            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">
-                              <div
-                                className="h-full rounded-full bg-clinical-600 transition-all"
-                                style={{ width: `${Math.max(2, pct)}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div
-                    className={`rounded-xl border p-4 text-xs ${
-                      TRIAGE_BADGE_MAP[screeningResult.triage.urgency].panelClass
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold uppercase tracking-wide">
-                        Consultation Triage Guidance
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          TRIAGE_BADGE_MAP[screeningResult.triage.urgency].badgeClass
-                        }`}
-                      >
-                        {TRIAGE_BADGE_MAP[screeningResult.triage.urgency].label}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm font-semibold">{screeningResult.triage.headline}</p>
-                    <p className="mt-1 leading-relaxed">
-                      {screeningResult.triage.recommendedAction}
-                    </p>
-                  </div>
-                </section>
+                      <BookOpen className="h-3.5 w-3.5 text-clinical-700" aria-hidden="true" />
+                      View Full IEEE 2026 Gap Table &amp; 7-Condition Catalog
+                    </button>
+                  </footer>
+                </div>
               ) : (
                 <section
                   aria-label="Getting Started Guide"
@@ -606,8 +525,8 @@ export default function App() {
                         Step 3 &middot; Explain &amp; Triage
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Review calibrated confidence, quality warnings, top probabilities, and
-                        dermatologist triage urgency.
+                        Review calibrated confidence, quality warnings, 4&times;4 attention heatmap,
+                        care routine, and dermatologist triage urgency.
                       </p>
                     </div>
                   </div>
@@ -624,107 +543,14 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <section
-            aria-label="IEEE 2026 Base Paper and Condition Catalog"
-            className="space-y-6"
-          >
-            {conditionsLoading ? (
-              <div className="space-y-4" aria-busy="true">
-                <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {Array.from({ length: 4 }, (_, idx) => (
-                    <div
-                      key={idx}
-                      className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white"
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : conditionsError ? (
-              <div
-                role="alert"
-                className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900 sm:flex-row sm:items-center"
-              >
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold">Unable to Load Condition Catalog</p>
-                    <p className="mt-0.5 text-xs">{conditionsError}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void reloadConditions()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-rose-900 ring-1 ring-rose-300 hover:bg-rose-100"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Retry
-                </button>
-              </div>
-            ) : conditionsData ? (
-              <>
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-clinical-700">
-                    Academic Baseline &amp; Research Gaps Addressed
-                  </p>
-                  <h2 className="mt-1 text-xl font-bold text-clinical-900">
-                    {conditionsData.ieeeComparison.basePaperTitle}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {conditionsData.ieeeComparison.basePaperAuthors} &middot;{' '}
-                    {conditionsData.ieeeComparison.venue} &middot; DOI:{' '}
-                    <span className="font-mono">{conditionsData.ieeeComparison.doi}</span>
-                  </p>
-
-                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {conditionsData.ieeeComparison.gapsAddressed.map((gap) => (
-                      <div
-                        key={gap.aspect}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
-                      >
-                        <p className="font-semibold text-clinical-900">{gap.aspect}</p>
-                        <p className="mt-1 text-slate-600">
-                          <strong>Base Paper:</strong> {gap.basePaperLimitation}
-                        </p>
-                        <p className="mt-1 text-slate-800">
-                          <strong>Platform Extension:</strong> {gap.platformExtension}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <h3 className="text-base font-semibold text-clinical-900">
-                    Supported Screening Conditions ({conditionsData.conditions.length})
-                  </h3>
-                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {conditionsData.conditions.map((cond) => (
-                      <article
-                        key={cond.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
-                      >
-                        <h4 className="text-sm font-semibold text-clinical-900">{cond.label}</h4>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                          {cond.summary}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {cond.typicalBiomarkers.slice(0, 3).map((marker) => (
-                            <span
-                              key={marker}
-                              className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-clinical-900 ring-1 ring-clinical-600/20"
-                            >
-                              {marker}
-                            </span>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </section>
+          <IeeeComparisonCatalog
+            ieeeComparison={conditionsData?.ieeeComparison ?? screeningResult?.ieeeComparison}
+            conditions={conditionsData?.conditions ?? []}
+            activeConditionId={screeningResult?.condition}
+            loading={conditionsLoading}
+            error={conditionsError}
+            onRetry={() => void reloadConditions()}
+          />
         )}
       </main>
     </div>
