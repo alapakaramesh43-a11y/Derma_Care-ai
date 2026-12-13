@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:client": "vite",
     "dev:server": "tsx watch server/index.ts",
+    "start": "tsx server/index.ts --prod",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:run": "vitest run"
   },
   "dependencies": {
