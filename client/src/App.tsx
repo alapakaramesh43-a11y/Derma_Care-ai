@@ -212,16 +212,7 @@ export default function App() {
         <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-clinical-50 px-3 py-1 text-xs font-semibold text-clinical-900 ring-1 ring-clinical-600/25">
-                  Velammal Institute of Technology &middot; Dept. of CSE (2026&ndash;2027)
-                </span>
-                <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
-                  IEEE ICCMC 2026 Extension &middot; DOI: 10.1109/ICCMC69250.2026.11625204
-                </span>
-              </div>
-
-              <h1 className="mt-2.5 flex items-center gap-2.5 text-2xl font-bold tracking-tight text-clinical-900 sm:text-3xl">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-clinical-900 sm:text-3xl">
                 <Stethoscope className="h-7 w-7 shrink-0 text-clinical-700" aria-hidden="true" />
                 <span>AI-Based Skin Disease Screening &amp; Care Platform</span>
               </h1>
