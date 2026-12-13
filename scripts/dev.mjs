@@ -32,6 +32,15 @@ function terminateChild(child) {
     }
   }
 
+  if (process.platform !== 'win32' && child.pid) {
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+      return;
+    } catch {
+      // Fall through to child.kill('SIGTERM').
+    }
+  }
+
   try {
     child.kill('SIGTERM');
   } catch {
@@ -66,6 +75,7 @@ for (const { name, command } of COMMANDS) {
   const child = spawn(command, {
     stdio: ['ignore', 'inherit', 'inherit'],
     shell: true,
+    detached: process.platform !== 'win32',
     env: process.env,
   });
 

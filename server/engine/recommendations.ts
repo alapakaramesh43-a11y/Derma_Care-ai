@@ -513,12 +513,20 @@ export function buildRecommendations(
   if (isAcuteTender) {
     const acuteNotice =
       'Acute Flare Barrier-Only Step: Pause all exfoliating acids (AHA/BHA), retinoids, and benzoyl peroxide until acute pain, swelling, or intense redness subsides.';
-    amRoutine.unshift(
-      'Acute Calm Mode: Rinse only with cool-to-lukewarm water and apply a bland, fragrance-free ceramide/petrolatum barrier balm — skip active treatments.',
-    );
-    pmRoutine.unshift(
-      'Acute Calm Mode: Use a gentle, non-foaming barrier balm only; pause exfoliating acids, retinoids, and benzoyl peroxide while tender/swollen.',
-    );
+    const calmAmStep =
+      'Acute Calm Mode: Rinse only with cool-to-lukewarm water and apply a bland, fragrance-free ceramide/petrolatum barrier balm — skip active treatments and cleansers until tenderness eases.';
+    const calmPmStep =
+      'Acute Calm Mode: Gently rinse with lukewarm water and apply a bland, non-foaming ceramide/petrolatum barrier balm only; pause exfoliating acids, retinoids, and benzoyl peroxide.';
+    if (amRoutine.length > 0) {
+      amRoutine[0] = calmAmStep;
+    } else {
+      amRoutine.push(calmAmStep);
+    }
+    if (pmRoutine.length > 0) {
+      pmRoutine[0] = calmPmStep;
+    } else {
+      pmRoutine.push(calmPmStep);
+    }
     ingredientsToAvoid.unshift(
       'Exfoliating acids (AHA/BHA), retinoids, and benzoyl peroxide (pause temporarily during acute tenderness, swelling, or intense redness)',
     );

@@ -192,6 +192,7 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
 
   const lesionMask = new Uint8Array(totalPixels);
   let lesionPixels = 0;
+  let roiDomainLesionPixels = 0;
   for (let y = 1; y < size - 1; y++) {
     for (let x = 1; x < size - 1; x++) {
       const idx = y * size + x;
@@ -211,6 +212,9 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
       if (val === 1) {
         lesionMask[idx] = 1;
         lesionPixels++;
+        if (x >= 20 && x < size - 20 && y >= 20 && y < size - 20) {
+          roiDomainLesionPixels++;
+        }
       }
     }
   }
@@ -270,7 +274,7 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
   const hemoIntegral = buildIntegralImage(hemoglobinMap, size);
 
   // 5. Compute Dermatological Biomarkers over lesion (or central 140x140 ROI if diffuse/healthy)
-  const useLesionRoi = lesionPixels >= 140;
+  const useLesionRoi = roiDomainLesionPixels >= 140;
   const roiMin = 42;
   const roiMax = size - 42;
 

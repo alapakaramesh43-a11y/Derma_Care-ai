@@ -92,6 +92,7 @@ export function ImageCapturePanel({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
 
   const isWebcamSupported =
     typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
@@ -123,7 +124,10 @@ export function ImageCapturePanel({
   }, [selectedImage]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      cameraRequestIdRef.current += 1;
       revokeActiveObjectUrl();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
@@ -241,7 +245,12 @@ export function ImageCapturePanel({
           typeof primaryErr === 'object' && primaryErr !== null && 'name' in primaryErr
             ? String((primaryErr as { name?: unknown }).name ?? '')
             : '';
-        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'NotFoundError') {
+        if (
+          errName === 'NotAllowedError' ||
+          errName === 'PermissionDeniedError' ||
+          errName === 'NotFoundError' ||
+          errName === 'DevicesNotFoundError'
+        ) {
           throw primaryErr;
         }
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -284,18 +293,22 @@ export function ImageCapturePanel({
     }
 
     ctx.drawImage(video, sx, sy, side, side, 0, 0, 448, 448);
-    const dataUrl = canvas.toDataURL('image/png');
 
     canvas.toBlob(
       (blob) => {
+        if (!isMountedRef.current) {
+          return;
+        }
         stopCameraStream();
         revokeActiveObjectUrl();
 
         if (blob) {
+          const previewUrl = URL.createObjectURL(blob);
+          objectUrlRef.current = previewUrl;
           onSelectImage({
             source: 'webcam',
             label: `Webcam Snapshot (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
-            previewUrl: dataUrl,
+            previewUrl,
             submission: {
               kind: 'file',
               file: blob,
@@ -305,6 +318,7 @@ export function ImageCapturePanel({
           return;
         }
 
+        const dataUrl = canvas.toDataURL('image/png');
         onSelectImage({
           source: 'webcam',
           label: 'Webcam Snapshot',

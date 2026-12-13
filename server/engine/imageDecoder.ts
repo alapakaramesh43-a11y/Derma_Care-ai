@@ -106,6 +106,20 @@ export function decodeImageBuffer(buffer: Buffer): DecodedImage {
   }
 
   if (isPngMagic(buffer)) {
+    if (
+      buffer.length < 24 ||
+      buffer.subarray(12, 16).toString('ascii') !== 'IHDR'
+    ) {
+      throw new ImageDecodeError(
+        'CORRUPT_IMAGE',
+        'PNG buffer is truncated or missing a valid IHDR header chunk.',
+      );
+    }
+
+    const headerWidth = buffer.readUInt32BE(16);
+    const headerHeight = buffer.readUInt32BE(20);
+    validateDimensions(headerWidth, headerHeight);
+
     let decoded: PNG;
     try {
       decoded = PNG.sync.read(buffer);

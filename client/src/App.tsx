@@ -169,8 +169,11 @@ export default function App() {
   }, []);
 
   const handleSelectImage = useCallback((next: CapturedImageSelection | null) => {
+    screenSeqRef.current += 1;
     setSelectedImage(next);
+    setScreeningResult(null);
     setScreenError(null);
+    setIsSubmitting(false);
     if (!next || next.source !== 'sample') {
       setAppliedPresetTitle(null);
     }

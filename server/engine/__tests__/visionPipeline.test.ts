@@ -211,6 +211,26 @@ describe('Vision Pipeline: Decoding, Preprocessing, Quality Gate & Feature Extra
       expect(pre.pngBase64.startsWith('data:image/png;base64,')).toBe(true);
     });
 
+    it('rejects forged oversized PNG IHDR dimensions before pixel allocation', () => {
+      const forgedPng = Buffer.alloc(32);
+      // PNG magic
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(forgedPng, 0);
+      // IHDR length = 13, type = IHDR
+      forgedPng.writeUInt32BE(13, 8);
+      forgedPng.write('IHDR', 12, 'ascii');
+      // Huge 100000x100000 dimensions
+      forgedPng.writeUInt32BE(100000, 16);
+      forgedPng.writeUInt32BE(100000, 20);
+
+      expect(() => decodeImageBuffer(forgedPng)).toThrowError(ImageDecodeError);
+      try {
+        decodeImageBuffer(forgedPng);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ImageDecodeError);
+        expect((err as ImageDecodeError).code).toBe('INVALID_DIMENSIONS');
+      }
+    });
+
     it('produces bit-identical visual features and quality reports across repeated runs', () => {
       const buf = makePsoriasisPlaquePng();
       const pre1 = preprocessTo224(decodeImageBuffer(buf));

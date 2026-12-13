@@ -161,49 +161,56 @@ export function AttentionHeatmapViewer({
               aria-label="4 by 4 Vision Transformer patch attention grid"
               className="absolute inset-0 grid grid-cols-4 grid-rows-4"
             >
-              {sortedCells.map((cell) => {
-                const isSelected =
-                  activeCell?.row === cell.row && activeCell?.col === cell.col;
-                const intensity = normalizeAttentionCellIntensity(
-                  cell.weight,
-                  maxWeight,
-                  minWeight,
-                );
-                const overlayColor = showHeatmap
-                  ? getAttentionOverlayRgba(intensity, effectiveOpacity)
-                  : 'transparent';
+              {[0, 1, 2, 3].map((rowIndex) => (
+                <div key={rowIndex} role="row" className="contents">
+                  {sortedCells
+                    .filter((cell) => cell.row === rowIndex)
+                    .map((cell) => {
+                      const isSelected =
+                        activeCell?.row === cell.row && activeCell?.col === cell.col;
+                      const intensity = normalizeAttentionCellIntensity(
+                        cell.weight,
+                        maxWeight,
+                        minWeight,
+                      );
+                      const overlayColor = showHeatmap
+                        ? getAttentionOverlayRgba(intensity, effectiveOpacity)
+                        : 'transparent';
 
-                return (
-                  <button
-                    key={`${cell.row}-${cell.col}`}
-                    type="button"
-                    aria-pressed={isSelected}
-                    aria-label={`Patch row ${cell.row + 1} column ${cell.col + 1}, attention ${formatPercent(
-                      cell.weight,
-                      1,
-                    )}, signal ${cell.dominantSignal}`}
-                    onMouseEnter={() => setSelectedCoord({ row: cell.row, col: cell.col })}
-                    onFocus={() => setSelectedCoord({ row: cell.row, col: cell.col })}
-                    onClick={() => setSelectedCoord({ row: cell.row, col: cell.col })}
-                    style={{ backgroundColor: overlayColor }}
-                    className={`relative flex items-end justify-end border border-white/25 p-1 text-[10px] font-semibold transition focus:outline-none ${
-                      isSelected
-                        ? 'z-10 ring-2 ring-inset ring-white shadow-[inset_0_0_0_1px_rgba(15,23,42,0.55)]'
-                        : 'hover:ring-1 hover:ring-inset hover:ring-white/80'
-                    }`}
-                  >
-                    <span
-                      className={`rounded px-1 py-0.5 font-mono text-[9px] leading-none ${
-                        isSelected
-                          ? 'bg-slate-900/85 text-white'
-                          : 'bg-slate-900/45 text-white/95'
-                      }`}
-                    >
-                      {formatPercent(cell.weight, 0)}
-                    </span>
-                  </button>
-                );
-              })}
+                      return (
+                        <div key={`${cell.row}-${cell.col}`} role="gridcell" className="relative">
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`Patch row ${cell.row + 1} column ${cell.col + 1}, attention ${formatPercent(
+                              cell.weight,
+                              1,
+                            )}, signal ${cell.dominantSignal}`}
+                            onMouseEnter={() => setSelectedCoord({ row: cell.row, col: cell.col })}
+                            onFocus={() => setSelectedCoord({ row: cell.row, col: cell.col })}
+                            onClick={() => setSelectedCoord({ row: cell.row, col: cell.col })}
+                            style={{ backgroundColor: overlayColor }}
+                            className={`relative flex h-full w-full items-end justify-end border border-white/25 p-1 text-[10px] font-semibold transition focus:outline-none ${
+                              isSelected
+                                ? 'z-10 ring-2 ring-inset ring-white shadow-[inset_0_0_0_1px_rgba(15,23,42,0.55)]'
+                                : 'hover:ring-1 hover:ring-inset hover:ring-white/80'
+                            }`}
+                          >
+                            <span
+                              className={`rounded px-1 py-0.5 font-mono text-[9px] leading-none ${
+                                isSelected
+                                  ? 'bg-slate-900/85 text-white'
+                                  : 'bg-slate-900/45 text-white/95'
+                              }`}
+                            >
+                              {formatPercent(cell.weight, 0)}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              ))}
             </div>
           </div>
 

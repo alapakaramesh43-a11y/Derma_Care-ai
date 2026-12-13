@@ -111,7 +111,34 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(cors());
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  const allowedOriginsEnv = (process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (allowedOriginsEnv.length > 0) {
+          callback(null, allowedOriginsEnv.includes(origin));
+          return;
+        }
+        const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+        callback(null, isLocalOrigin);
+      },
+    }),
+  );
   app.use(express.json({ limit: '15mb' }));
 
   const upload = multer({
@@ -375,9 +402,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const resolvedStaticDir = resolveStaticDir(options.staticDir);
   if (
     resolvedStaticDir &&
-    (process.env.NODE_ENV === 'production' ||
-      typeof options.staticDir === 'string' ||
-      fs.existsSync(path.join(resolvedStaticDir, 'index.html')))
+    (process.env.NODE_ENV === 'production' || typeof options.staticDir === 'string')
   ) {
     app.use(express.static(resolvedStaticDir));
     app.get('*', (req, res, next) => {
