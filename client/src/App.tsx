@@ -5,11 +5,9 @@ import {
   ClipboardCheck,
   Loader2,
   RefreshCw,
-  ShieldAlert,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
-import { MEDICAL_DISCLAIMER } from '@shared/schemas';
 import type {
   ClinicalSample,
   ConditionsResponse,
@@ -216,10 +214,6 @@ export default function App() {
                 <Stethoscope className="h-7 w-7 shrink-0 text-clinical-700" aria-hidden="true" />
                 <span>AI-Based Skin Disease Screening &amp; Care Platform</span>
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Multimodal Hybrid CNN &amp; Vision Transformer screening fusing 224&times;224
-                dermatological biomarkers with symptom ratings and uncertainty calibration.
-              </p>
             </div>
 
             <div className="flex flex-col items-start gap-2 lg:items-end">
@@ -267,22 +261,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
-        <section
-          role="note"
-          aria-label="Medical Disclaimer"
-          className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 shadow-sm sm:text-sm"
-        >
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
-          <div>
-            <p className="font-semibold text-amber-950">
-              Preliminary Educational Screening Disclaimer
-            </p>
-            <p className="mt-0.5">{MEDICAL_DISCLAIMER}</p>
-          </div>
-        </section>
-      </div>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div
