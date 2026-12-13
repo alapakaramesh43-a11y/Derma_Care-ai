@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
-  BookOpen,
   ClipboardCheck,
   Loader2,
   RefreshCw,
@@ -31,7 +29,6 @@ import {
 import { AttentionHeatmapViewer } from '@client/components/AttentionHeatmapViewer';
 import { CareNutritionPanel } from '@client/components/CareNutritionPanel';
 import { ExplainabilityBreakdown } from '@client/components/ExplainabilityBreakdown';
-import { IeeeComparisonCatalog } from '@client/components/IeeeComparisonCatalog';
 import {
   ImageCapturePanel,
   type CapturedImageSelection,
@@ -39,8 +36,6 @@ import {
 import { SymptomIntakeForm } from '@client/components/SymptomIntakeForm';
 import { TriageGuidanceCard } from '@client/components/TriageGuidanceCard';
 import { UncertaintyQualityBanner } from '@client/components/UncertaintyQualityBanner';
-
-type WorkspaceTab = 'screening' | 'catalog';
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiClientError) {
@@ -53,8 +48,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('screening');
-
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -64,8 +57,6 @@ export default function App() {
   const [samplesError, setSamplesError] = useState<string | null>(null);
 
   const [conditionsData, setConditionsData] = useState<ConditionsResponse | null>(null);
-  const [conditionsLoading, setConditionsLoading] = useState(true);
-  const [conditionsError, setConditionsError] = useState<string | null>(null);
 
   const [selectedImage, setSelectedImage] = useState<CapturedImageSelection | null>(null);
   const [symptoms, setSymptoms] = useState<SymptomInput>(DEFAULT_SYMPTOMS);
@@ -80,7 +71,6 @@ export default function App() {
   const loadBootstrapData = useCallback(async (signal: AbortSignal) => {
     setHealthLoading(true);
     setSamplesLoading(true);
-    setConditionsLoading(true);
 
     const [healthRes, samplesRes, conditionsRes] = await Promise.allSettled([
       fetchHealth(signal),
@@ -111,13 +101,7 @@ export default function App() {
 
     if (conditionsRes.status === 'fulfilled') {
       setConditionsData(conditionsRes.value);
-      setConditionsError(null);
-    } else {
-      setConditionsError(
-        getErrorMessage(conditionsRes.reason, 'Unable to load condition catalog.'),
-      );
     }
-    setConditionsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -152,19 +136,6 @@ export default function App() {
       setSamplesError(getErrorMessage(err, 'Unable to load clinical samples.'));
     } finally {
       setSamplesLoading(false);
-    }
-  }, []);
-
-  const reloadConditions = useCallback(async () => {
-    setConditionsLoading(true);
-    setConditionsError(null);
-    try {
-      const next = await fetchConditions();
-      setConditionsData(next);
-    } catch (err) {
-      setConditionsError(getErrorMessage(err, 'Unable to load condition catalog.'));
-    } finally {
-      setConditionsLoading(false);
     }
   }, []);
 
@@ -301,38 +272,6 @@ export default function App() {
                   )}
                 </div>
               )}
-
-              <nav
-                aria-label="Workspace Sections"
-                className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1 print:hidden"
-              >
-                <button
-                  type="button"
-                  aria-pressed={activeTab === 'screening'}
-                  onClick={() => setActiveTab('screening')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                    activeTab === 'screening'
-                      ? 'bg-white text-clinical-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  Screening Workspace
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={activeTab === 'catalog'}
-                  onClick={() => setActiveTab('catalog')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                    activeTab === 'catalog'
-                      ? 'bg-white text-clinical-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  IEEE 2026 &amp; Condition Catalog
-                </button>
-              </nav>
             </div>
           </div>
         </div>
@@ -355,12 +294,11 @@ export default function App() {
       </div>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {activeTab === 'screening' ? (
-          <div
-            className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${
-              screeningResult ? 'print:block' : ''
-            }`}
-          >
+        <div
+          className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${
+            screeningResult ? 'print:block' : ''
+          }`}
+        >
             <div
               className={`space-y-5 lg:col-span-5 ${
                 screeningResult ? 'print:hidden' : ''
@@ -463,25 +401,15 @@ export default function App() {
                     conditionLabel={screeningResult.conditionLabel}
                   />
 
-                  <footer className="print-avoid-break flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm sm:flex-row sm:items-center">
-                    <div>
-                      <p className="font-semibold text-clinical-900">
-                        Academic Traceability &middot; {screeningResult.ieeeComparison.basePaperAuthors} (ICCMC 2026)
-                      </p>
-                      <p className="mt-0.5">
-                        Extending{' '}
-                        <em>&ldquo;{screeningResult.ieeeComparison.basePaperTitle}&rdquo;</em> (DOI:{' '}
-                        <span className="font-mono">{screeningResult.ieeeComparison.doi}</span>)
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('catalog')}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-clinical-600/30 bg-clinical-50 px-3 py-1.5 text-xs font-semibold text-clinical-900 transition hover:bg-teal-100 print:hidden"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 text-clinical-700" aria-hidden="true" />
-                      View Full IEEE 2026 Gap Table &amp; 7-Condition Catalog
-                    </button>
+                  <footer className="print-avoid-break rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm">
+                    <p className="font-semibold text-clinical-900">
+                      Academic Traceability &middot; {screeningResult.ieeeComparison.basePaperAuthors} (ICCMC 2026)
+                    </p>
+                    <p className="mt-0.5">
+                      Extending{' '}
+                      <em>&ldquo;{screeningResult.ieeeComparison.basePaperTitle}&rdquo;</em> (DOI:{' '}
+                      <span className="font-mono">{screeningResult.ieeeComparison.doi}</span>)
+                    </p>
                   </footer>
                 </div>
               ) : (
@@ -545,16 +473,6 @@ export default function App() {
               )}
             </div>
           </div>
-        ) : (
-          <IeeeComparisonCatalog
-            ieeeComparison={conditionsData?.ieeeComparison ?? screeningResult?.ieeeComparison}
-            conditions={conditionsData?.conditions ?? []}
-            activeConditionId={screeningResult?.condition}
-            loading={conditionsLoading}
-            error={conditionsError}
-            onRetry={() => void reloadConditions()}
-          />
-        )}
       </main>
     </div>
   );
