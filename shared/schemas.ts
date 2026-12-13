@@ -1,16 +1,23 @@
 import { z } from 'zod';
 import type {
+  ApiErrorResponse,
   CareRecommendations,
+  ClinicalSample,
   CnnLocalFeatures,
   ConditionId,
   ConditionInfo,
   ConditionProbability,
+  ConditionsResponse,
   DermatologicalBiomarkers,
   FeatureContribution,
+  HealthResponse,
   IeeeBasePaperComparison,
   IeeeGapRow,
   ImageQualityReport,
   PatchAttentionCell,
+  SampleQualityExpectation,
+  SamplesResponse,
+  ScreeningRequest,
   ScreeningResult,
   SymptomDuration,
   SymptomInput,
@@ -234,4 +241,54 @@ export const ScreeningResultSchema: z.ZodType<ScreeningResult> = z.object({
     width: z.literal(224),
     height: z.literal(224),
   }),
+});
+
+export const ScreeningRequestSchema: z.ZodType<ScreeningRequest> = z.object({
+  imageBase64: z.string().trim().min(1, 'imageBase64 is required'),
+  symptoms: SymptomInputSchema,
+});
+
+export const SampleQualityExpectationSchema: z.ZodType<SampleQualityExpectation> = z.enum([
+  'clear',
+  'low_quality',
+]);
+
+export const ClinicalSampleSchema: z.ZodType<ClinicalSample> = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  expectedCondition: ConditionIdSchema.nullable(),
+  qualityExpectation: SampleQualityExpectationSchema,
+  suggestedSymptoms: SymptomInputSchema,
+  mimeType: z.literal('image/png'),
+  width: z.literal(224),
+  height: z.literal(224),
+  dataUrl: z.string().startsWith('data:image/png;base64,'),
+});
+
+export const HealthResponseSchema: z.ZodType<HealthResponse> = z.object({
+  status: z.literal('ok'),
+  service: z.string().min(1),
+  version: z.string().min(1),
+  model: z.string().min(1),
+  ieeeReference: z.string().min(1),
+  conditionCount: z.number().int().positive(),
+  timestamp: z.string().min(1),
+});
+
+export const ConditionsResponseSchema: z.ZodType<ConditionsResponse> = z.object({
+  conditions: z.array(ConditionInfoSchema).length(CONDITION_IDS.length),
+  ieeeComparison: IeeeBasePaperComparisonSchema,
+  disclaimer: z.string().min(30),
+});
+
+export const SamplesResponseSchema: z.ZodType<SamplesResponse> = z.object({
+  samples: z.array(ClinicalSampleSchema),
+});
+
+export const ApiErrorResponseSchema: z.ZodType<ApiErrorResponse> = z.object({
+  error: z.string().min(1),
+  code: z.string().min(1),
+  message: z.string().min(1),
+  details: z.unknown().optional(),
 });

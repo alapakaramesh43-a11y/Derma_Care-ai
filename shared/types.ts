@@ -161,3 +161,50 @@ export interface ScreeningResult {
     height: 224;
   };
 }
+
+export interface ScreeningRequest {
+  imageBase64: string;
+  symptoms: SymptomInput;
+}
+
+export type SampleQualityExpectation = 'clear' | 'low_quality';
+
+export interface ClinicalSample {
+  id: string;
+  title: string;
+  description: string;
+  expectedCondition: ConditionId | null;
+  qualityExpectation: SampleQualityExpectation;
+  suggestedSymptoms: SymptomInput;
+  mimeType: 'image/png';
+  width: 224;
+  height: 224;
+  dataUrl: string;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  service: string;
+  version: string;
+  model: string;
+  ieeeReference: string;
+  conditionCount: number;
+  timestamp: string;
+}
+
+export interface ConditionsResponse {
+  conditions: ConditionInfo[];
+  ieeeComparison: IeeeBasePaperComparison;
+  disclaimer: string;
+}
+
+export interface SamplesResponse {
+  samples: ClinicalSample[];
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  code: string;
+  message: string;
+  details?: unknown;
+}
