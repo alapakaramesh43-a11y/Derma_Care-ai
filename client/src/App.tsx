@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  AlertTriangle,
   ClipboardCheck,
   Loader2,
-  RefreshCw,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
 import type {
   ClinicalSample,
   ConditionsResponse,
-  HealthResponse,
   ScreeningResult,
   SymptomInput,
 } from '@shared/types';
@@ -19,7 +16,6 @@ import {
   ApiClientError,
   DEFAULT_SYMPTOMS,
   fetchConditions,
-  fetchHealth,
   fetchSamples,
   screenSkin,
   type ScreenSubmissionPayload,
@@ -46,10 +42,6 @@ function getErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthLoading, setHealthLoading] = useState(true);
-  const [healthError, setHealthError] = useState<string | null>(null);
-
   const [samples, setSamples] = useState<ClinicalSample[]>([]);
   const [samplesLoading, setSamplesLoading] = useState(true);
   const [samplesError, setSamplesError] = useState<string | null>(null);
@@ -67,11 +59,9 @@ export default function App() {
   const screenSeqRef = useRef(0);
 
   const loadBootstrapData = useCallback(async (signal: AbortSignal) => {
-    setHealthLoading(true);
     setSamplesLoading(true);
 
-    const [healthRes, samplesRes, conditionsRes] = await Promise.allSettled([
-      fetchHealth(signal),
+    const [samplesRes, conditionsRes] = await Promise.allSettled([
       fetchSamples(signal),
       fetchConditions(signal),
     ]);
@@ -79,15 +69,6 @@ export default function App() {
     if (signal.aborted) {
       return;
     }
-
-    if (healthRes.status === 'fulfilled') {
-      setHealth(healthRes.value);
-      setHealthError(null);
-    } else {
-      setHealth(null);
-      setHealthError(getErrorMessage(healthRes.reason, 'Screening API unavailable.'));
-    }
-    setHealthLoading(false);
 
     if (samplesRes.status === 'fulfilled') {
       setSamples(samplesRes.value.samples);
@@ -109,20 +90,6 @@ export default function App() {
       controller.abort();
     };
   }, [loadBootstrapData]);
-
-  const reloadHealth = useCallback(async () => {
-    setHealthLoading(true);
-    setHealthError(null);
-    try {
-      const next = await fetchHealth();
-      setHealth(next);
-    } catch (err) {
-      setHealth(null);
-      setHealthError(getErrorMessage(err, 'Screening API unavailable.'));
-    } finally {
-      setHealthLoading(false);
-    }
-  }, []);
 
   const reloadSamples = useCallback(async () => {
     setSamplesLoading(true);
@@ -214,49 +181,6 @@ export default function App() {
                 <Stethoscope className="h-7 w-7 shrink-0 text-clinical-700" aria-hidden="true" />
                 <span>AI-Based Skin Disease Screening &amp; Care Platform</span>
               </h1>
-            </div>
-
-            <div className="flex flex-col items-start gap-2 lg:items-end">
-              {health ? (
-                <div
-                  role="status"
-                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full bg-emerald-500"
-                    aria-hidden="true"
-                  />
-                  <span>{health.model}</span>
-                  <span className="text-emerald-700">&middot;</span>
-                  <span>{health.conditionCount} Conditions Ready</span>
-                </div>
-              ) : healthLoading ? (
-                <div
-                  role="status"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700"
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-clinical-700" aria-hidden="true" />
-                  <span>API Connecting...</span>
-                </div>
-              ) : (
-                <div
-                  role="status"
-                  className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-950"
-                >
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-                  <span>API Offline</span>
-                  {healthError && (
-                    <button
-                      type="button"
-                      onClick={() => void reloadHealth()}
-                      className="ml-1 inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
-                    >
-                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                      Retry
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </div>
