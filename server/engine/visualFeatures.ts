@@ -105,6 +105,10 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
   const baseB = baseBSum / baseCount;
   const baseLum = baseLumSum / baseCount;
   const baseRedness = baseR - 0.5 * (baseG + baseB);
+  const baseSum = Math.max(baseR + baseG + baseB, 1);
+  const baseRNorm = baseR / baseSum;
+  const baseGNorm = baseG / baseSum;
+  const baseBNorm = baseB / baseSum;
 
   // Per-pixel maps
   const erythemaMap = new Float32Array(totalPixels);
@@ -132,6 +136,12 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
       const db = b - baseB;
       const rgbDelta = Math.sqrt(dr * dr + dg * dg + db * db);
 
+      const rgbSum = Math.max(r + g + b, 1);
+      const chromaticDelta =
+        Math.abs(r / rgbSum - baseRNorm) +
+        Math.abs(g / rgbSum - baseGNorm) +
+        Math.abs(b / rgbSum - baseBNorm);
+
       erythemaMap[idx] = Math.max(relRedness, Math.max(0, hemo - 10));
       hemoglobinMap[idx] = hemo;
 
@@ -140,15 +150,22 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
       const nonRedWeight = clamp01(1 - (redOverTan - 0.68) / 0.24);
       const darkMelaninTone =
         r >= b && g >= b * 0.78 && r >= g * 0.9
-          ? clamp01((138 - lum) / 92) * nonRedWeight
+          ? clamp01((126 - lum) / 86) * nonRedWeight
           : 0;
-      const relMelanin = clamp01(darknessDeficit / 105) * nonRedWeight;
+      // Ignore mild illumination shading (< 28 lum deficit without chromatic shift)
+      const effectiveDarkDeficit =
+        darknessDeficit > 28 || chromaticDelta > 0.04 ? darknessDeficit : 0;
+      const relMelanin = clamp01(effectiveDarkDeficit / 105) * nonRedWeight;
       melaninMap[idx] = Math.max(relMelanin, darkMelaninTone);
 
       const inCentralZone = x >= 20 && x < size - 20 && y >= 20 && y < size - 20;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
       const isRedLesion = relRedness > 16 && rgbDelta > 22;
-      const isPigmentedLesion = darknessDeficit > 18 && rgbDelta > 22;
-      const isBrightScaleOnRoi = inCentralZone && lum - baseLum > 18 && rgbDelta > 28;
+      const isPigmentedLesion =
+        (darknessDeficit > 32 && rgbDelta > 36) ||
+        (darknessDeficit > 20 && chromaticDelta > 0.042);
+      const isBrightScaleOnRoi =
+        inCentralZone && lum - baseLum > 18 && rgbDelta > 28 && chroma < 42;
 
       if (isRedLesion || isPigmentedLesion || isBrightScaleOnRoi) {
         rawMask[idx] = 1;
@@ -156,10 +173,8 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
     }
   }
 
-  // 2. 3x3 majority morphological smoothing to remove isolated 1px texture specks
-  const lesionMask = new Uint8Array(totalPixels);
-  let lesionPixels = 0;
-
+  // 2. 3x3 majority smoothing + interior hole filling so plaque scales do not fragment the mask
+  const smoothedMask = new Uint8Array(totalPixels);
   for (let y = 1; y < size - 1; y++) {
     for (let x = 1; x < size - 1; x++) {
       let neighbors = 0;
@@ -170,7 +185,30 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
         }
       }
       if (neighbors >= 5) {
-        const idx = y * size + x;
+        smoothedMask[y * size + x] = 1;
+      }
+    }
+  }
+
+  const lesionMask = new Uint8Array(totalPixels);
+  let lesionPixels = 0;
+  for (let y = 1; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      const idx = y * size + x;
+      let val = smoothedMask[idx];
+      if (val === 0) {
+        let filledNeighbors = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const row = (y + dy) * size;
+          for (let dx = -1; dx <= 1; dx++) {
+            filledNeighbors += smoothedMask[row + x + dx];
+          }
+        }
+        if (filledNeighbors >= 6) {
+          val = 1;
+        }
+      }
+      if (val === 1) {
         lesionMask[idx] = 1;
         lesionPixels++;
       }
@@ -232,7 +270,7 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
   const hemoIntegral = buildIntegralImage(hemoglobinMap, size);
 
   // 5. Compute Dermatological Biomarkers over lesion (or central 140x140 ROI if diffuse/healthy)
-  const useLesionRoi = lesionPixels >= 36;
+  const useLesionRoi = lesionPixels >= 140;
   const roiMin = 42;
   const roiMax = size - 42;
 
@@ -325,7 +363,23 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
           exposedEdges += localExposed;
           boundaryMask[idx] = 1;
           borderPixelCount++;
-          borderGradientSum += sobelGrad[idx];
+
+          // Measure sharp RGB + luminance step across the lesion boundary
+          const p = idx * 4;
+          let maxColorStep = sobelGrad[idx];
+          const dirs = [-1, 1, -size, size];
+          for (const d of dirs) {
+            if (lesionMask[idx + d] === 0) {
+              const np = (idx + d) * 4;
+              const step = Math.hypot(
+                rgba[p] - rgba[np],
+                rgba[p + 1] - rgba[np + 1],
+                rgba[p + 2] - rgba[np + 2],
+              );
+              if (step > maxColorStep) maxColorStep = step;
+            }
+          }
+          borderGradientSum += Math.max(sobelGrad[idx], maxColorStep * 0.55);
           borderErythemaSum += Math.max(erythemaMap[idx], hemoglobinMap[idx]);
         }
       }
@@ -334,7 +388,7 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
 
   const croftonPerimeter = exposedEdges * (Math.PI / 4);
   const isoExcess =
-    useLesionRoi && lesionPixels >= 36
+    useLesionRoi && lesionPixels >= 140
       ? Math.max(0, (croftonPerimeter * croftonPerimeter) / (4 * Math.PI * lesionPixels) - 1)
       : 0;
   const borderIrregularity = clamp01(isoExcess / 1.8);
@@ -408,8 +462,11 @@ export function extractVisualFeatures(img: PreprocessedImage): VisualFeatures {
       const l9 = boxMean(lumIntegral, size, x, y, 4);
 
       const redPeak = Math.max(0, h5 - h9);
-      const pustulePeak = h9 > 24 ? Math.max(0, l5 - l9) : 0;
-      dogScore[idx] = redPeak + 0.65 * pustulePeak;
+      const p = idx * 4;
+      const chroma = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]) - Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+      const isSilveryScale = luminance[idx] > 210 && chroma < 32;
+      const pustulePeak = h9 > 24 && !isSilveryScale ? Math.max(0, l5 - l9) : 0;
+      dogScore[idx] = redPeak + 0.6 * pustulePeak;
     }
   }
 
