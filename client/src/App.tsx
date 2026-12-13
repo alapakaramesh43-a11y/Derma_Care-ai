@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ClipboardCheck,
+  ArrowLeft,
   Loader2,
-  Sparkles,
   Stethoscope,
 } from 'lucide-react';
 import type {
@@ -128,6 +127,14 @@ export default function App() {
     setAppliedPresetTitle(null);
   }, []);
 
+  const handleBackToCapture = useCallback(() => {
+    screenSeqRef.current += 1;
+    setScreeningResult(null);
+    setScreenError(null);
+    setIsSubmitting(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleRunScreening = useCallback(async () => {
     if (!selectedImage || isSubmitting) {
       return;
@@ -157,6 +164,7 @@ export default function App() {
         return;
       }
       setScreeningResult(result);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (screenSeqRef.current !== requestSeq) {
         return;
@@ -186,186 +194,118 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div
-          className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${
-            screeningResult ? 'print:block' : ''
-          }`}
-        >
-            <div
-              className={`space-y-5 lg:col-span-5 ${
-                screeningResult ? 'print:hidden' : ''
-              }`}
-            >
-              <ImageCapturePanel
-                selectedImage={selectedImage}
-                onSelectImage={handleSelectImage}
-                samples={samples}
-                samplesLoading={samplesLoading}
-                samplesError={samplesError}
-                onRetrySamples={() => void reloadSamples()}
-                onApplySuggestedSymptoms={handleApplySuggestedSymptoms}
-                disabled={isSubmitting}
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+        {screenError && (
+          <div
+            role="alert"
+            className="mx-auto mb-5 flex max-w-3xl items-start justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950 shadow-sm"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle
+                className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
+                aria-hidden="true"
               />
-
-              <SymptomIntakeForm
-                symptoms={symptoms}
-                onChange={setSymptoms}
-                onReset={handleResetSymptoms}
-                onSubmit={() => void handleRunScreening()}
-                canSubmit={Boolean(selectedImage)}
-                isSubmitting={isSubmitting}
-                appliedPresetTitle={appliedPresetTitle}
-              />
+              <div>
+                <p className="font-semibold">Screening Request Failed</p>
+                <p className="mt-1 text-xs leading-relaxed text-rose-900">{screenError}</p>
+              </div>
             </div>
-
-            <div
-              className={`space-y-5 lg:col-span-7 ${
-                screeningResult ? 'print:col-span-12' : ''
-              }`}
+            <button
+              type="button"
+              onClick={() => setScreenError(null)}
+              className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-rose-900 ring-1 ring-rose-300 hover:bg-rose-100"
             >
-              {screenError && (
-                <div
-                  role="alert"
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-950 shadow-sm"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <AlertCircle
-                      className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="font-semibold">Screening Request Failed</p>
-                      <p className="mt-1 text-xs leading-relaxed text-rose-900">{screenError}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setScreenError(null)}
-                    className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-rose-900 ring-1 ring-rose-300 hover:bg-rose-100"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-
-              {isSubmitting ? (
-                <section
-                  aria-busy="true"
-                  aria-label="Screening in progress"
-                  className="rounded-2xl border border-clinical-600/25 bg-white p-8 text-center shadow-sm"
-                >
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-clinical-50 text-clinical-700">
-                    <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-                  </div>
-                  <h2 className="mt-4 text-lg font-semibold text-clinical-900">
-                    Running Multimodal Screening Pipeline
-                  </h2>
-                  <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-600">
-                    Decoding image to 224&times;224 RGB, checking lighting &amp; sharpness quality,
-                    computing CNN-local &amp; 4&times;4 ViT patch attention biomarkers, and fusing
-                    with reported symptom ratings...
-                  </p>
-                </section>
-              ) : screeningResult ? (
-                <div className="space-y-5">
-                  <UncertaintyQualityBanner
-                    quality={screeningResult.quality}
-                    uncertainty={screeningResult.uncertainty}
-                  />
-
-                  <TriageGuidanceCard result={screeningResult} />
-
-                  <div className="grid grid-cols-1 gap-5">
-                    <AttentionHeatmapViewer
-                      preprocessedPreviewBase64={screeningResult.preprocessedPreviewBase64}
-                      vitAttention={screeningResult.visualFeatures.vitAttention}
-                      conditionLabel={screeningResult.conditionLabel}
-                    />
-
-                    <ExplainabilityBreakdown
-                      result={screeningResult}
-                      conditionCatalog={conditionsData?.conditions}
-                    />
-                  </div>
-
-                  <CareNutritionPanel
-                    recommendations={screeningResult.recommendations}
-                    conditionLabel={screeningResult.conditionLabel}
-                  />
-
-                  <footer className="print-avoid-break rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm">
-                    <p className="font-semibold text-clinical-900">
-                      Academic Traceability &middot; {screeningResult.ieeeComparison.basePaperAuthors} (ICCMC 2026)
-                    </p>
-                    <p className="mt-0.5">
-                      Extending{' '}
-                      <em>&ldquo;{screeningResult.ieeeComparison.basePaperTitle}&rdquo;</em> (DOI:{' '}
-                      <span className="font-mono">{screeningResult.ieeeComparison.doi}</span>)
-                    </p>
-                  </footer>
-                </div>
-              ) : (
-                <section
-                  aria-label="Getting Started Guide"
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700 ring-1 ring-clinical-600/20">
-                      <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-semibold text-clinical-900">
-                        Ready for Multimodal Screening
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Select or capture a skin image and adjust symptom ratings to run multimodal
-                        screening.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                      <p className="text-xs font-semibold text-clinical-900">
-                        Step 1 &middot; Image Input
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Upload a PNG/JPEG lesion image, capture via live webcam, or load one of the
-                        8 synthetic clinical presets.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                      <p className="text-xs font-semibold text-clinical-900">
-                        Step 2 &middot; Symptom Fusion
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Score itching, redness, pain, swelling (0&ndash;10) and onset duration to
-                        complement computer vision features.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                      <p className="text-xs font-semibold text-clinical-900">
-                        Step 3 &middot; Explain &amp; Triage
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Review calibrated confidence, quality warnings, 4&times;4 attention heatmap,
-                        care routine, and dermatologist triage urgency.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-2 rounded-xl border border-clinical-600/20 bg-clinical-50/60 px-3.5 py-2.5 text-xs text-clinical-900">
-                    <Sparkles className="h-4 w-4 shrink-0 text-clinical-700" aria-hidden="true" />
-                    <span>
-                      Tip: Open the <strong>Clinical Samples</strong> tab in Step 1 to test clear
-                      condition fixtures or the blurry low-quality uncertainty gate immediately.
-                    </span>
-                  </div>
-                </section>
-              )}
-            </div>
+              Dismiss
+            </button>
           </div>
+        )}
+
+        {isSubmitting ? (
+          <section
+            aria-busy="true"
+            aria-label="Screening in progress"
+            className="mx-auto max-w-2xl rounded-2xl border border-clinical-600/25 bg-white p-10 text-center shadow-sm"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-clinical-50 text-clinical-700">
+              <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+            </div>
+            <h2 className="mt-4 text-lg font-semibold text-clinical-900">
+              Running Multimodal Screening Pipeline
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-600">
+              Decoding image to 224&times;224 RGB, checking lighting &amp; sharpness quality,
+              computing CNN-local &amp; 4&times;4 ViT patch attention biomarkers, and fusing with
+              reported symptom ratings...
+            </p>
+          </section>
+        ) : screeningResult ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm print:hidden">
+              <button
+                type="button"
+                onClick={handleBackToCapture}
+                className="inline-flex items-center gap-2 rounded-xl border border-clinical-600/30 bg-clinical-50 px-3.5 py-2 text-xs font-semibold text-clinical-900 transition hover:bg-teal-100"
+              >
+                <ArrowLeft className="h-4 w-4 text-clinical-700" aria-hidden="true" />
+                Back to Image Capture
+              </button>
+              {selectedImage && (
+                <p className="text-xs text-slate-600">
+                  Analyzed input:{' '}
+                  <span className="font-semibold text-slate-900">{selectedImage.label}</span>
+                </p>
+              )}
+            </div>
+
+            <UncertaintyQualityBanner
+              quality={screeningResult.quality}
+              uncertainty={screeningResult.uncertainty}
+            />
+
+            <TriageGuidanceCard result={screeningResult} />
+
+            <div className="grid grid-cols-1 gap-5">
+              <AttentionHeatmapViewer
+                preprocessedPreviewBase64={screeningResult.preprocessedPreviewBase64}
+                vitAttention={screeningResult.visualFeatures.vitAttention}
+                conditionLabel={screeningResult.conditionLabel}
+              />
+
+              <ExplainabilityBreakdown
+                result={screeningResult}
+                conditionCatalog={conditionsData?.conditions}
+              />
+            </div>
+
+            <CareNutritionPanel
+              recommendations={screeningResult.recommendations}
+              conditionLabel={screeningResult.conditionLabel}
+            />
+          </div>
+        ) : (
+          <div className="mx-auto max-w-3xl space-y-5">
+            <ImageCapturePanel
+              selectedImage={selectedImage}
+              onSelectImage={handleSelectImage}
+              samples={samples}
+              samplesLoading={samplesLoading}
+              samplesError={samplesError}
+              onRetrySamples={() => void reloadSamples()}
+              onApplySuggestedSymptoms={handleApplySuggestedSymptoms}
+              disabled={isSubmitting}
+            />
+
+            <SymptomIntakeForm
+              symptoms={symptoms}
+              onChange={setSymptoms}
+              onReset={handleResetSymptoms}
+              onSubmit={() => void handleRunScreening()}
+              canSubmit={Boolean(selectedImage)}
+              isSubmitting={isSubmitting}
+              appliedPresetTitle={appliedPresetTitle}
+            />
+          </div>
+        )}
       </main>
     </div>
   );
