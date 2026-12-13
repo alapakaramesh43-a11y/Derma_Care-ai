@@ -57,13 +57,6 @@ function encodePng224(pixelAt: PixelGenerator): Buffer {
   return PNG.sync.write(png);
 }
 
-const ECZEMA_PATCHES = [
-  { cx: 74, cy: 76, rx: 32, ry: 26 },
-  { cx: 148, cy: 84, rx: 30, ry: 28 },
-  { cx: 88, cy: 148, rx: 34, ry: 26 },
-  { cx: 152, cy: 148, rx: 28, ry: 24 },
-] as const;
-
 const ACNE_PAPULES = [
   { cx: 64, cy: 68, pustule: true },
   { cx: 102, cy: 62, pustule: false },
@@ -96,25 +89,23 @@ const SAMPLE_BLUEPRINTS: readonly SampleBlueprint[] = [
     },
     pixelAt: (x, y) => {
       const [baseR, baseG, baseB] = naturalSkinPixel(x, y);
-      let maxWeight = 0;
-      for (const patch of ECZEMA_PATCHES) {
-        const dist = Math.hypot((x - patch.cx) / patch.rx, (y - patch.cy) / patch.ry);
-        const weight = Math.max(0, Math.min(1, (1.25 - dist) / 0.55));
-        if (weight > maxWeight) {
-          maxWeight = weight;
-        }
-      }
+      const dx = x - 110;
+      const dy = y - 114;
+      const theta = Math.atan2(dy, dx);
+      const wavy = 1 + 0.16 * Math.sin(3 * theta) + 0.10 * Math.cos(5 * theta);
+      const dist = Math.hypot(dx / (58 * wavy), dy / (48 * wavy));
+      const weight = Math.max(0, Math.min(1, (1.15 - dist) / 0.45));
 
-      if (maxWeight > 0.02) {
-        const rough = hashTexture(x, y) * 3.8;
-        const isDryFlake = (x * 11 + y * 23) % 23 < 3;
-        const targetR = isDryFlake ? 228 + rough * 0.4 : 206 + rough;
-        const targetG = isDryFlake ? 216 + rough * 0.4 : 112 + rough * 0.85;
-        const targetB = isDryFlake ? 208 + rough * 0.4 : 104 + rough * 0.75;
+      if (weight > 0.02) {
+        const rough = hashTexture(x, y) * 3.6;
+        const microCrease = Math.sin(x * 0.55) * Math.cos(y * 0.55) * 14;
+        const targetR = 198 + rough + microCrease * 0.5;
+        const targetG = 114 + rough * 0.8 + microCrease * 0.4;
+        const targetB = 104 + rough * 0.7 + microCrease * 0.3;
         return [
-          clampByte(baseR * (1 - maxWeight) + targetR * maxWeight),
-          clampByte(baseG * (1 - maxWeight) + targetG * maxWeight),
-          clampByte(baseB * (1 - maxWeight) + targetB * maxWeight),
+          clampByte(baseR * (1 - weight) + targetR * weight),
+          clampByte(baseG * (1 - weight) + targetG * weight),
+          clampByte(baseB * (1 - weight) + targetB * weight),
         ];
       }
 
@@ -142,18 +133,18 @@ const SAMPLE_BLUEPRINTS: readonly SampleBlueprint[] = [
       if (normDist <= 1) {
         const micro = hashTexture(x, y);
         const isScaleFleck =
-          (x * 13 + y * 29) % 19 < 4 || Math.sin(x * 0.52) * Math.cos(y * 0.48) > 0.56;
+          Math.sin(x * 0.34 + y * 0.14) * Math.cos(y * 0.32 - x * 0.11) > 0.24;
         if (isScaleFleck) {
           return [
-            clampByte(236 + micro * 0.5),
-            clampByte(233 + micro * 0.5),
-            clampByte(231 + micro * 0.5),
+            clampByte(236 + micro * 0.4),
+            clampByte(234 + micro * 0.4),
+            clampByte(232 + micro * 0.4),
           ];
         }
         return [
-          clampByte(214 + micro * 0.8),
-          clampByte(76 + micro * 0.8),
-          clampByte(74 + micro * 0.7),
+          clampByte(214 + micro * 0.6),
+          clampByte(74 + micro * 0.6),
+          clampByte(72 + micro * 0.5),
         ];
       }
       return naturalSkinPixel(x, y);

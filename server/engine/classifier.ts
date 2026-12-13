@@ -16,7 +16,7 @@ export interface ClassificationOutput {
   contributions: FeatureContribution[];
 }
 
-const SOFTMAX_TEMPERATURE = 0.18;
+const SOFTMAX_TEMPERATURE = 0.14;
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
