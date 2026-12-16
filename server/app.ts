@@ -134,23 +134,34 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   );
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        if (allowedOriginsEnv.includes(origin) || vercelOrigins.has(origin)) {
-          callback(null, true);
-          return;
-        }
-        if (allowedOriginsEnv.length > 0) {
-          callback(null, false);
-          return;
-        }
-        const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-        callback(null, isLocalOrigin);
-      },
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      if (!origin) {
+        callback(null, { origin: true });
+        return;
+      }
+      if (allowedOriginsEnv.includes(origin) || vercelOrigins.has(origin)) {
+        callback(null, { origin: true });
+        return;
+      }
+      const forwardedHost = req.headers['x-forwarded-host'];
+      const rawHost = Array.isArray(forwardedHost)
+        ? forwardedHost[0]
+        : (forwardedHost ?? req.headers.host);
+      if (
+        typeof rawHost === 'string' &&
+        rawHost.trim().length > 0 &&
+        (origin === `https://${rawHost.trim()}` || origin === `http://${rawHost.trim()}`)
+      ) {
+        callback(null, { origin: true });
+        return;
+      }
+      if (allowedOriginsEnv.length > 0) {
+        callback(null, { origin: false });
+        return;
+      }
+      const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+      callback(null, { origin: isLocalOrigin });
     }),
   );
   app.use(express.json({ limit: '15mb' }));

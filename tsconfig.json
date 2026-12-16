@@ -18,7 +18,6 @@
     }
   },
   "include": [
-    "api",
     "client/src",
     "server",
     "shared",
