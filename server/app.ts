@@ -123,6 +123,16 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     .map((o) => o.trim())
     .filter(Boolean);
 
+  const vercelOrigins = new Set(
+    [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ]
+      .filter((host): host is string => Boolean(host && host.trim()))
+      .map((host) => `https://${host.trim()}`),
+  );
+
   app.use(
     cors({
       origin(origin, callback) {
@@ -130,8 +140,12 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           callback(null, true);
           return;
         }
+        if (allowedOriginsEnv.includes(origin) || vercelOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
         if (allowedOriginsEnv.length > 0) {
-          callback(null, allowedOriginsEnv.includes(origin));
+          callback(null, false);
           return;
         }
         const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
